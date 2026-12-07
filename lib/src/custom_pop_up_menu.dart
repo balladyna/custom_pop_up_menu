@@ -1,17 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
 import 'platform/platform.dart';
 
-enum PressType {
-  longPress,
-  singleClick,
-}
+enum PressType { longPress, singleClick }
 
-enum PreferredPosition {
-  top,
-  bottom,
-}
+enum PreferredPosition { top, bottom }
 
 class CustomPopupMenuController extends ChangeNotifier {
   bool menuIsShowing = false;
@@ -73,6 +68,7 @@ class CustomPopupMenu extends StatefulWidget {
 }
 
 class _CustomPopupMenuState extends State<CustomPopupMenu> {
+  late final CustomPopupMenuController controller = _controller!;
   RenderBox? _childBox;
   RenderBox? _parentBox;
   OverlayEntry? _overlayEntry;
@@ -81,11 +77,7 @@ class _CustomPopupMenuState extends State<CustomPopupMenu> {
 
   _showMenu() {
     Widget arrow = ClipPath(
-      child: Container(
-        width: widget.arrowSize,
-        height: widget.arrowSize,
-        color: widget.arrowColor,
-      ),
+      child: Container(width: widget.arrowSize, height: widget.arrowSize, color: widget.arrowColor),
       clipper: _ArrowClipper(),
     );
 
@@ -93,43 +85,26 @@ class _CustomPopupMenuState extends State<CustomPopupMenu> {
       builder: (context) {
         Widget menu = Center(
           child: Container(
-            constraints: BoxConstraints(
-              maxWidth: _parentBox!.size.width - 2 * widget.horizontalMargin,
-              minWidth: 0,
-            ),
+            constraints: BoxConstraints(maxWidth: _parentBox!.size.width - 2 * widget.horizontalMargin, minWidth: 0),
             child: CustomMultiChildLayout(
               delegate: _MenuLayoutDelegate(
                 anchorSize: _childBox!.size,
-                anchorOffset: _childBox!.localToGlobal(
-                  Offset(-widget.horizontalMargin, 0),
-                ),
+                anchorOffset: _childBox!.localToGlobal(Offset(-widget.horizontalMargin, 0)),
                 verticalMargin: widget.verticalMargin,
                 position: widget.position,
               ),
               children: <Widget>[
-                if (widget.showArrow)
-                  LayoutId(
-                    id: _MenuLayoutId.arrow,
-                    child: arrow,
-                  ),
+                if (widget.showArrow) LayoutId(id: _MenuLayoutId.arrow, child: arrow),
                 if (widget.showArrow)
                   LayoutId(
                     id: _MenuLayoutId.downArrow,
-                    child: Transform.rotate(
-                      angle: math.pi,
-                      child: arrow,
-                    ),
+                    child: Transform.rotate(angle: math.pi, child: arrow),
                   ),
                 LayoutId(
                   id: _MenuLayoutId.content,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Material(
-                        child: widget.menuBuilder(),
-                        color: Colors.transparent,
-                      ),
-                    ],
+                    children: <Widget>[Material(child: widget.menuBuilder(), color: Colors.transparent)],
                   ),
                 ),
               ],
@@ -137,14 +112,11 @@ class _CustomPopupMenuState extends State<CustomPopupMenu> {
           ),
         );
         return Listener(
-          behavior: widget.enablePassEvent
-              ? HitTestBehavior.translucent
-              : HitTestBehavior.opaque,
+          behavior: widget.enablePassEvent ? HitTestBehavior.translucent : HitTestBehavior.opaque,
           onPointerDown: (PointerDownEvent event) {
             Offset offset = event.localPosition;
             // If tap position in menu
-            if (_menuRect.contains(
-                Offset(offset.dx - widget.horizontalMargin, offset.dy))) {
+            if (_menuRect.contains(Offset(offset.dx - widget.horizontalMargin, offset.dy))) {
               return;
             }
             _controller?.hideMenu();
@@ -152,20 +124,14 @@ class _CustomPopupMenuState extends State<CustomPopupMenu> {
             // but the passed event would trigger [showMenu] again.
             // So, we use time threshold to solve this bug.
             _canResponse = false;
-            Future.delayed(Duration(milliseconds: 300))
-                .then((_) => _canResponse = true);
+            Future.delayed(Duration(milliseconds: 300)).then((_) => _canResponse = true);
           },
-          child: widget.barrierColor == Colors.transparent
-              ? menu
-              : Container(
-                  color: widget.barrierColor,
-                  child: menu,
-                ),
+          child: widget.barrierColor == Colors.transparent ? menu : Container(color: widget.barrierColor, child: menu),
         );
       },
     );
     if (_overlayEntry != null) {
-      Overlay.of(context)!.insert(_overlayEntry!);
+      Overlay.of(context).insert(_overlayEntry!);
     }
   }
 
@@ -195,8 +161,7 @@ class _CustomPopupMenuState extends State<CustomPopupMenu> {
     WidgetsBinding.instance.addPostFrameCallback((call) {
       if (mounted) {
         _childBox = context.findRenderObject() as RenderBox?;
-        _parentBox =
-            Overlay.of(context)?.context.findRenderObject() as RenderBox?;
+        _parentBox = Overlay.of(context).context.findRenderObject() as RenderBox?;
       }
     });
   }
@@ -230,42 +195,38 @@ class _CustomPopupMenuState extends State<CustomPopupMenu> {
       ),
       color: Colors.transparent,
     );
+
+    // ADDED
     if (Platform.isIOS) {
       return child;
-    } else {
-      return WillPopScope(
-        onWillPop: () {
-          _hideMenu();
-          return Future.value(true);
-        },
-        child: child,
-      );
     }
+
+    final CustomPopupMenuController controller = _controller!;
+
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (BuildContext context, Widget? child) {
+        return PopScope<Object?>(
+          canPop: controller.menuIsShowing == false,
+          onPopInvokedWithResult: (bool didPop, Object? result) {
+            if (didPop == false && controller.menuIsShowing) {
+              controller.hideMenu();
+            }
+          },
+          child: child!,
+        );
+      },
+      child: child,
+    );
   }
 }
 
-enum _MenuLayoutId {
-  arrow,
-  downArrow,
-  content,
-}
+enum _MenuLayoutId { arrow, downArrow, content }
 
-enum _MenuPosition {
-  bottomLeft,
-  bottomCenter,
-  bottomRight,
-  topLeft,
-  topCenter,
-  topRight,
-}
+enum _MenuPosition { bottomLeft, bottomCenter, bottomRight, topLeft, topCenter, topRight }
 
 class _MenuLayoutDelegate extends MultiChildLayoutDelegate {
-  _MenuLayoutDelegate({
-    required this.anchorSize,
-    required this.anchorOffset,
-    required this.verticalMargin,
-    this.position,
-  });
+  _MenuLayoutDelegate({required this.anchorSize, required this.anchorOffset, required this.verticalMargin, this.position});
 
   final Size anchorSize;
   final Offset anchorOffset;
@@ -285,22 +246,13 @@ class _MenuLayoutDelegate extends MultiChildLayoutDelegate {
     _MenuPosition menuPosition = _MenuPosition.bottomCenter;
 
     if (hasChild(_MenuLayoutId.content)) {
-      contentSize = layoutChild(
-        _MenuLayoutId.content,
-        BoxConstraints.loose(size),
-      );
+      contentSize = layoutChild(_MenuLayoutId.content, BoxConstraints.loose(size));
     }
     if (hasChild(_MenuLayoutId.arrow)) {
-      arrowSize = layoutChild(
-        _MenuLayoutId.arrow,
-        BoxConstraints.loose(size),
-      );
+      arrowSize = layoutChild(_MenuLayoutId.arrow, BoxConstraints.loose(size));
     }
     if (hasChild(_MenuLayoutId.downArrow)) {
-      layoutChild(
-        _MenuLayoutId.downArrow,
-        BoxConstraints.loose(size),
-      );
+      layoutChild(_MenuLayoutId.downArrow, BoxConstraints.loose(size));
     }
 
     bool isTop = false;
@@ -315,98 +267,50 @@ class _MenuLayoutDelegate extends MultiChildLayoutDelegate {
     } else if (anchorCenterX + contentSize.width / 2 > size.width) {
       menuPosition = isTop ? _MenuPosition.topRight : _MenuPosition.bottomRight;
     } else {
-      menuPosition =
-          isTop ? _MenuPosition.topCenter : _MenuPosition.bottomCenter;
+      menuPosition = isTop ? _MenuPosition.topCenter : _MenuPosition.bottomCenter;
     }
 
     switch (menuPosition) {
       case _MenuPosition.bottomCenter:
-        arrowOffset = Offset(
-          anchorCenterX - arrowSize.width / 2,
-          anchorBottomY + verticalMargin,
-        );
-        contentOffset = Offset(
-          anchorCenterX - contentSize.width / 2,
-          anchorBottomY + verticalMargin + arrowSize.height,
-        );
+        arrowOffset = Offset(anchorCenterX - arrowSize.width / 2, anchorBottomY + verticalMargin);
+        contentOffset = Offset(anchorCenterX - contentSize.width / 2, anchorBottomY + verticalMargin + arrowSize.height);
         break;
       case _MenuPosition.bottomLeft:
-        arrowOffset = Offset(anchorCenterX - arrowSize.width / 2,
-            anchorBottomY + verticalMargin);
-        contentOffset = Offset(
-          0,
-          anchorBottomY + verticalMargin + arrowSize.height,
-        );
+        arrowOffset = Offset(anchorCenterX - arrowSize.width / 2, anchorBottomY + verticalMargin);
+        contentOffset = Offset(0, anchorBottomY + verticalMargin + arrowSize.height);
         break;
       case _MenuPosition.bottomRight:
-        arrowOffset = Offset(anchorCenterX - arrowSize.width / 2,
-            anchorBottomY + verticalMargin);
-        contentOffset = Offset(
-          size.width - contentSize.width,
-          anchorBottomY + verticalMargin + arrowSize.height,
-        );
+        arrowOffset = Offset(anchorCenterX - arrowSize.width / 2, anchorBottomY + verticalMargin);
+        contentOffset = Offset(size.width - contentSize.width, anchorBottomY + verticalMargin + arrowSize.height);
         break;
       case _MenuPosition.topCenter:
-        arrowOffset = Offset(
-          anchorCenterX - arrowSize.width / 2,
-          anchorTopY - verticalMargin - arrowSize.height,
-        );
-        contentOffset = Offset(
-          anchorCenterX - contentSize.width / 2,
-          anchorTopY - verticalMargin - arrowSize.height - contentSize.height,
-        );
+        arrowOffset = Offset(anchorCenterX - arrowSize.width / 2, anchorTopY - verticalMargin - arrowSize.height);
+        contentOffset = Offset(anchorCenterX - contentSize.width / 2, anchorTopY - verticalMargin - arrowSize.height - contentSize.height);
         break;
       case _MenuPosition.topLeft:
-        arrowOffset = Offset(
-          anchorCenterX - arrowSize.width / 2,
-          anchorTopY - verticalMargin - arrowSize.height,
-        );
-        contentOffset = Offset(
-          0,
-          anchorTopY - verticalMargin - arrowSize.height - contentSize.height,
-        );
+        arrowOffset = Offset(anchorCenterX - arrowSize.width / 2, anchorTopY - verticalMargin - arrowSize.height);
+        contentOffset = Offset(0, anchorTopY - verticalMargin - arrowSize.height - contentSize.height);
         break;
       case _MenuPosition.topRight:
-        arrowOffset = Offset(
-          anchorCenterX - arrowSize.width / 2,
-          anchorTopY - verticalMargin - arrowSize.height,
-        );
-        contentOffset = Offset(
-          size.width - contentSize.width,
-          anchorTopY - verticalMargin - arrowSize.height - contentSize.height,
-        );
+        arrowOffset = Offset(anchorCenterX - arrowSize.width / 2, anchorTopY - verticalMargin - arrowSize.height);
+        contentOffset = Offset(size.width - contentSize.width, anchorTopY - verticalMargin - arrowSize.height - contentSize.height);
         break;
     }
     if (hasChild(_MenuLayoutId.content)) {
       positionChild(_MenuLayoutId.content, contentOffset);
     }
 
-    _menuRect = Rect.fromLTWH(
-      contentOffset.dx,
-      contentOffset.dy,
-      contentSize.width,
-      contentSize.height,
-    );
+    _menuRect = Rect.fromLTWH(contentOffset.dx, contentOffset.dy, contentSize.width, contentSize.height);
     bool isBottom = false;
     if (_MenuPosition.values.indexOf(menuPosition) < 3) {
       // bottom
       isBottom = true;
     }
     if (hasChild(_MenuLayoutId.arrow)) {
-      positionChild(
-        _MenuLayoutId.arrow,
-        isBottom
-            ? Offset(arrowOffset.dx, arrowOffset.dy + 0.1)
-            : Offset(-100, 0),
-      );
+      positionChild(_MenuLayoutId.arrow, isBottom ? Offset(arrowOffset.dx, arrowOffset.dy + 0.1) : Offset(-100, 0));
     }
     if (hasChild(_MenuLayoutId.downArrow)) {
-      positionChild(
-        _MenuLayoutId.downArrow,
-        !isBottom
-            ? Offset(arrowOffset.dx, arrowOffset.dy - 0.1)
-            : Offset(-100, 0),
-      );
+      positionChild(_MenuLayoutId.downArrow, !isBottom ? Offset(arrowOffset.dx, arrowOffset.dy - 0.1) : Offset(-100, 0));
     }
   }
 
